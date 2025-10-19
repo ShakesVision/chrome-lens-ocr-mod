@@ -31,6 +31,8 @@ async function cli(args) {
     // hope the last argument is the image
     image = args[0]
 
+    console.log(args[0]);
+
     // get path to cookies file (should be in the same directory as this script)
     const moduleUrl = fileURLToPath(import.meta.url);
     const __dirname = path.dirname(moduleUrl);
@@ -80,6 +82,26 @@ async function cli(args) {
     if (shouldCopy) {
         clipboardy.writeSync(result);
     }
+
+    // -------------------- shakeeb code ---------------------
+    // Determine the output filename with .txt extension
+    const outputFileName = image.replace(/\.[^/.]+$/, '.txt');
+
+    // Create a write stream for the output file
+    const writeStream = fs.createWriteStream(outputFileName, { encoding: 'utf-8' });
+
+    // Write the extracted data to the file
+    writeStream.write(result, (err) => {
+        if (err) {
+            console.error('Error writing to file:', err);
+        } else {
+            console.log('Extracted data written to file:', outputFileName);
+        }
+    });
+
+    // Close the stream
+    writeStream.end();
+    // -------------------- shakeeb code end ---------------------
 
     console.log(result)
     return result
