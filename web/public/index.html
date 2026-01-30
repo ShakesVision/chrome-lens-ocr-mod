@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lens OCR - Batch Image Text Extraction</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --accent-primary: #6366f1;
+            --accent-secondary: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-active: rgba(99, 102, 241, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-pattern {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.15), transparent),
+                radial-gradient(ellipse 60% 40% at 100% 100%, rgba(129, 140, 248, 0.1), transparent),
+                linear-gradient(180deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 3rem 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 8px 32px var(--accent-glow);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--text-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            font-weight: 300;
+            margin-top: 0.5rem;
+        }
+
+        /* Mode Tabs */
+        .mode-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .mode-tab {
+            flex: 1;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.875rem 1.5rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .mode-tab:hover {
+            border-color: var(--border-active);
+            color: var(--text-primary);
+        }
+
+        .mode-tab.active {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border-color: transparent;
+            color: white;
+        }
+
+        /* Drop Zone */
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: var(--bg-tertiary);
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--accent-primary);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .drop-zone-content {
+            pointer-events: none;
+        }
+
+        .drop-icon {
+            font-size: 3rem;
+            display: block;
+            margin-bottom: 1rem;
+            opacity: 0.7;
+        }
+
+        .drop-zone p {
+            color: var(--text-secondary);
+            margin: 0.5rem 0;
+        }
+
+        .browse-link {
+            color: var(--accent-secondary);
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        .file-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            color: var(--accent-secondary) !important;
+            font-weight: 500;
+            margin-top: 1rem !important;
+        }
+
+        /* Input Section */
+        .input-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-section:focus-within {
+            border-color: var(--border-active);
+            box-shadow: 0 0 0 4px var(--accent-glow);
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 1rem;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]::placeholder {
+            color: var(--text-muted);
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        input[type="number"] {
+            width: 100px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .advanced-options {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .options-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            cursor: pointer;
+            margin-bottom: 1rem;
+            user-select: none;
+        }
+
+        .options-toggle:hover {
+            color: var(--accent-secondary);
+        }
+
+        .options-toggle .arrow {
+            transition: transform 0.2s ease;
+        }
+
+        .options-toggle.open .arrow {
+            transform: rotate(90deg);
+        }
+
+        .options-content {
+            display: none;
+            gap: 1.5rem;
+        }
+
+        .options-content.visible {
+            display: flex;
+            flex-wrap: wrap;
+            animation: slideIn 0.3s ease;
+        }
+
+        .option-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .option-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .option-group .hint {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.375rem;
+            font-weight: 400;
+            text-transform: none;
+            letter-spacing: normal;
+        }
+
+        .proxy-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.25rem 0.625rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-left: 0.5rem;
+        }
+
+        .proxy-status.active {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+        }
+
+        .proxy-status.inactive {
+            background: rgba(100, 116, 139, 0.15);
+            color: var(--text-muted);
+        }
+
+        button {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 1rem 2rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px var(--accent-glow);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button.processing {
+            background: var(--bg-tertiary);
+        }
+
+        /* Progress Section */
+        .progress-section {
+            display: none;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .progress-section.active {
+            display: block;
+            animation: slideIn 0.4s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .progress-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .progress-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            color: var(--accent-secondary);
+        }
+
+        .progress-bar-container {
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            height: 12px;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            border-radius: 8px;
+            width: 0%;
+            transition: width 0.4s ease;
+            position: relative;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .current-file {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            padding: 0.75rem 1rem;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: all 0.3s ease;
+        }
+
+        .current-file.warning {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        /* Results Section */
+        .results-section {
+            display: none;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+        }
+
+        .results-section.active {
+            display: block;
+            animation: slideIn 0.4s ease;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .results-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .results-title .icon {
+            color: var(--success);
+        }
+
+        .stats {
+            display: flex;
+            gap: 1.5rem;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--accent-secondary);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .consolidated-info {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(129, 140, 248, 0.05));
+            border: 1px solid var(--border-active);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .consolidated-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--accent-primary);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+
+        .consolidated-details h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .consolidated-details p {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .files-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .files-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .files-list::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 3px;
+        }
+
+        .files-list::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 3px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.875rem 1rem;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            transition: background 0.2s ease;
+        }
+
+        .file-item:hover {
+            background: var(--bg-primary);
+        }
+
+        .file-icon {
+            width: 32px;
+            height: 32px;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.875rem;
+            flex-shrink: 0;
+        }
+
+        .file-icon.error {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--error);
+        }
+
+        .file-details {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-output {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.125rem;
+        }
+
+        .error-message {
+            color: var(--error);
+            font-size: 0.75rem;
+            margin-top: 0.125rem;
+        }
+
+        /* Errors Section */
+        .errors-section {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .errors-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--error);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            margin-top: 3rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        footer a {
+            color: var(--accent-secondary);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .container {
+                padding: 2rem 1rem;
+            }
+
+            h1 {
+                font-size: 1.75rem;
+            }
+
+            .input-wrapper {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .stats {
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+    
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">&#128269;</div>
+                <h1>Lens OCR</h1>
+            </div>
+            <p class="subtitle">Batch extract text from images using Google Lens</p>
+        </header>
+
+        <!-- Mode Tabs -->
+        <div class="mode-tabs">
+            <button class="mode-tab active" onclick="switchMode('folder')" id="folderTab">
+                <span>&#128193;</span> Folder
+            </button>
+            <button class="mode-tab" onclick="switchMode('pdf')" id="pdfTab">
+                <span>&#128196;</span> PDF Upload
+            </button>
+        </div>
+
+        <section class="input-section" id="folderSection">
+            <div class="input-group">
+                <label for="folderPath">Folder Path</label>
+                <div class="input-wrapper">
+                    <input 
+                        type="text" 
+                        id="folderPath" 
+                        placeholder="C:\path\to\your\images"
+                        autocomplete="off"
+                    >
+                    <button id="processBtn" onclick="startProcessing()">
+                        <span>&#9654;</span> Process
+                    </button>
+                </div>
+            </div>
+
+            <div class="advanced-options">
+                <div class="options-toggle" onclick="toggleOptions()">
+                    <span class="arrow">&#9658;</span>
+                    <span>Advanced Options</span>
+                    <span class="proxy-status inactive" id="proxyStatus">No Proxy</span>
+                </div>
+                <div class="options-content" id="optionsContent">
+                    <div class="option-group">
+                        <label for="proxyUrl">Proxy URL</label>
+                        <input 
+                            type="text" 
+                            id="proxyUrl" 
+                            placeholder="http://user:pass@host:port"
+                            autocomplete="off"
+                            style="width: 100%;"
+                            oninput="updateProxyStatus()"
+                        >
+                        <p class="hint">Optional. Routes requests through a proxy to avoid rate limits.</p>
+                    </div>
+                    <div class="option-group">
+                        <label for="delayMs">Delay (ms)</label>
+                        <input 
+                            type="number" 
+                            id="delayMs" 
+                            value="1000"
+                            min="0"
+                            max="10000"
+                            step="100"
+                        >
+                        <p class="hint">Delay between requests. Higher = safer but slower. Default: 1000ms</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PDF Upload Section -->
+        <section class="input-section" id="pdfSection" style="display: none;">
+            <div class="input-group">
+                <label for="pdfFile">Upload PDF</label>
+                <div class="drop-zone" id="dropZone">
+                    <input type="file" id="pdfFile" accept=".pdf" style="display: none;">
+                    <div class="drop-zone-content">
+                        <span class="drop-icon">&#128196;</span>
+                        <p>Drag & drop PDF here or <span class="browse-link">browse</span></p>
+                        <p class="file-name" id="selectedFileName"></p>
+                    </div>
+                </div>
+                <button id="pdfProcessBtn" onclick="startPdfProcessing()" style="margin-top: 1rem; width: 100%; justify-content: center;">
+                    <span>&#9654;</span> Process PDF
+                </button>
+            </div>
+
+            <div class="advanced-options">
+                <div class="options-toggle" onclick="togglePdfOptions()">
+                    <span class="arrow">&#9658;</span>
+                    <span>Advanced Options</span>
+                </div>
+                <div class="options-content" id="pdfOptionsContent">
+                    <div class="option-group">
+                        <label for="pdfProxyUrl">Proxy URL</label>
+                        <input 
+                            type="text" 
+                            id="pdfProxyUrl" 
+                            placeholder="http://user:pass@host:port (optional)"
+                            autocomplete="off"
+                            style="width: 100%;"
+                        >
+                        <p class="hint">Optional. Routes requests through a proxy.</p>
+                    </div>
+                    <div class="option-group">
+                        <label for="pdfDelayMs">Delay (ms)</label>
+                        <input 
+                            type="number" 
+                            id="pdfDelayMs" 
+                            value="1500"
+                            min="0"
+                            max="10000"
+                            step="100"
+                        >
+                        <p class="hint">Delay between pages. Default: 1500ms for PDFs.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="progress-section" id="progressSection">
+            <div class="progress-header">
+                <span class="progress-title">Processing Images</span>
+                <span class="progress-count" id="progressCount">0 / 0</span>
+            </div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="current-file" id="currentFile">Preparing...</div>
+        </section>
+
+        <section class="results-section" id="resultsSection">
+            <div class="results-header">
+                <span class="results-title">
+                    <span class="icon">&#10003;</span>
+                    Processing Complete
+                </span>
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-value" id="statProcessed">0</div>
+                        <div class="stat-label">Processed</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="statErrors">0</div>
+                        <div class="stat-label">Errors</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="consolidated-info" id="consolidatedInfo" style="display: none;">
+                <div class="consolidated-icon">&#128196;</div>
+                <div class="consolidated-details">
+                    <h4>Consolidated Output</h4>
+                    <p id="consolidatedPath">consolidated.txt</p>
+                </div>
+            </div>
+
+            <div class="files-list" id="filesList"></div>
+
+            <div class="errors-section" id="errorsSection" style="display: none;">
+                <div class="errors-title">
+                    <span>&#9888;</span> Errors Encountered
+                </div>
+                <div id="errorsList"></div>
+            </div>
+        </section>
+
+        <footer>
+            Powered by <a href="https://github.com/dimdenGD/chrome-lens-ocr" target="_blank">chrome-lens-ocr</a>
+        </footer>
+    </div>
+
+    <script>
+        const folderInput = document.getElementById('folderPath');
+        const proxyInput = document.getElementById('proxyUrl');
+        const delayInput = document.getElementById('delayMs');
+        const processBtn = document.getElementById('processBtn');
+        const progressSection = document.getElementById('progressSection');
+        const progressBar = document.getElementById('progressBar');
+        const progressCount = document.getElementById('progressCount');
+        const currentFile = document.getElementById('currentFile');
+        const resultsSection = document.getElementById('resultsSection');
+        const filesList = document.getElementById('filesList');
+        const consolidatedInfo = document.getElementById('consolidatedInfo');
+        const consolidatedPath = document.getElementById('consolidatedPath');
+        const statProcessed = document.getElementById('statProcessed');
+        const statErrors = document.getElementById('statErrors');
+        const errorsSection = document.getElementById('errorsSection');
+        const errorsList = document.getElementById('errorsList');
+        const optionsToggle = document.querySelector('.options-toggle');
+        const optionsContent = document.getElementById('optionsContent');
+        const proxyStatus = document.getElementById('proxyStatus');
+
+        // Toggle advanced options
+        function toggleOptions() {
+            optionsToggle.classList.toggle('open');
+            optionsContent.classList.toggle('visible');
+        }
+
+        // Update proxy status indicator
+        function updateProxyStatus() {
+            const proxy = proxyInput.value.trim();
+            if (proxy) {
+                proxyStatus.textContent = 'Proxy Active';
+                proxyStatus.className = 'proxy-status active';
+            } else {
+                proxyStatus.textContent = 'No Proxy';
+                proxyStatus.className = 'proxy-status inactive';
+            }
+        }
+
+        // Enter key support
+        folderInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                startProcessing();
+            }
+        });
+
+        async function startProcessing() {
+            const folder = folderInput.value.trim();
+            const proxy = proxyInput.value.trim();
+            const delayMs = parseInt(delayInput.value) || 1000;
+            
+            if (!folder) {
+                alert('Please enter a folder path');
+                return;
+            }
+
+            // Reset UI
+            processBtn.disabled = true;
+            processBtn.innerHTML = '<span>&#8987;</span> Processing...';
+            processBtn.classList.add('processing');
+            progressSection.classList.add('active');
+            resultsSection.classList.remove('active');
+            progressBar.style.width = '0%';
+            progressCount.textContent = '0 / 0';
+            currentFile.textContent = 'Preparing...';
+            filesList.innerHTML = '';
+            errorsList.innerHTML = '';
+            consolidatedInfo.style.display = 'none';
+            errorsSection.style.display = 'none';
+
+            const processedFiles = [];
+            const errorFiles = [];
+
+            // Build URL with parameters
+            let url = `/api/ocr?folder=${encodeURIComponent(folder)}&delay=${delayMs}`;
+            if (proxy) {
+                url += `&proxy=${encodeURIComponent(proxy)}`;
+            }
+
+            try {
+                const eventSource = new EventSource(url);
+
+                eventSource.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+
+                    switch (data.type) {
+                        case 'start':
+                            progressCount.textContent = `0 / ${data.total}`;
+                            break;
+
+                        case 'processing':
+                            currentFile.textContent = `Processing: ${data.file}`;
+                            currentFile.className = 'current-file';
+                            break;
+
+                        case 'retry':
+                            currentFile.textContent = `Rate limited! Retrying ${data.file} in ${data.waitSeconds}s (attempt ${data.attempt}/${data.maxRetries})`;
+                            currentFile.className = 'current-file warning';
+                            break;
+
+                        case 'completed':
+                            const percent = (data.current / data.total) * 100;
+                            progressBar.style.width = `${percent}%`;
+                            progressCount.textContent = `${data.current} / ${data.total}`;
+                            processedFiles.push({ file: data.file, outputFile: data.outputFile });
+                            break;
+
+                        case 'error':
+                            if (data.file) {
+                                errorFiles.push({ file: data.file, error: data.message });
+                            } else {
+                                alert(`Error: ${data.message}`);
+                                eventSource.close();
+                                resetButton();
+                            }
+                            break;
+
+                        case 'done':
+                            eventSource.close();
+                            showResults(data);
+                            break;
+                    }
+                };
+
+                eventSource.onerror = (error) => {
+                    console.error('EventSource error:', error);
+                    eventSource.close();
+                    alert('Connection error. Please try again.');
+                    resetButton();
+                };
+
+            } catch (err) {
+                console.error('Error:', err);
+                alert(`Error: ${err.message}`);
+                resetButton();
+            }
+        }
+
+        function showResults(data) {
+            progressSection.classList.remove('active');
+            resultsSection.classList.add('active');
+            resetButton();
+
+            statProcessed.textContent = data.totalProcessed;
+            statErrors.textContent = data.totalErrors;
+
+            // Show consolidated file info
+            if (data.consolidatedFile) {
+                consolidatedInfo.style.display = 'flex';
+                consolidatedPath.textContent = data.consolidatedFile;
+            }
+
+            // Show processed files
+            filesList.innerHTML = '';
+            if (data.results) {
+                data.results.forEach(result => {
+                    const item = document.createElement('div');
+                    item.className = 'file-item';
+                    item.innerHTML = `
+                        <div class="file-icon">&#10003;</div>
+                        <div class="file-details">
+                            <div class="file-name">${escapeHtml(result.file)}</div>
+                            <div class="file-output">&#8594; ${escapeHtml(result.outputFile)}</div>
+                        </div>
+                    `;
+                    filesList.appendChild(item);
+                });
+            }
+
+            // Show errors
+            if (data.errors && data.errors.length > 0) {
+                errorsSection.style.display = 'block';
+                errorsList.innerHTML = '';
+                data.errors.forEach(err => {
+                    const item = document.createElement('div');
+                    item.className = 'file-item';
+                    item.innerHTML = `
+                        <div class="file-icon error">&#10007;</div>
+                        <div class="file-details">
+                            <div class="file-name">${escapeHtml(err.file)}</div>
+                            <div class="error-message">${escapeHtml(err.error)}</div>
+                        </div>
+                    `;
+                    errorsList.appendChild(item);
+                });
+            }
+        }
+
+        function resetButton() {
+            processBtn.disabled = false;
+            processBtn.innerHTML = '<span>&#9654;</span> Process';
+            processBtn.classList.remove('processing');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Mode switching
+        function switchMode(mode) {
+            const folderSection = document.getElementById('folderSection');
+            const pdfSection = document.getElementById('pdfSection');
+            const folderTab = document.getElementById('folderTab');
+            const pdfTab = document.getElementById('pdfTab');
+
+            if (mode === 'folder') {
+                folderSection.style.display = 'block';
+                pdfSection.style.display = 'none';
+                folderTab.classList.add('active');
+                pdfTab.classList.remove('active');
+            } else {
+                folderSection.style.display = 'none';
+                pdfSection.style.display = 'block';
+                folderTab.classList.remove('active');
+                pdfTab.classList.add('active');
+            }
+        }
+
+        // PDF options toggle
+        function togglePdfOptions() {
+            const toggle = document.querySelector('#pdfSection .options-toggle');
+            const content = document.getElementById('pdfOptionsContent');
+            toggle.classList.toggle('open');
+            content.classList.toggle('visible');
+        }
+
+        // PDF drag and drop
+        const dropZone = document.getElementById('dropZone');
+        const pdfFileInput = document.getElementById('pdfFile');
+        const selectedFileName = document.getElementById('selectedFileName');
+
+        dropZone.addEventListener('click', () => pdfFileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type === 'application/pdf') {
+                pdfFileInput.files = files;
+                selectedFileName.textContent = files[0].name;
+            }
+        });
+
+        pdfFileInput.addEventListener('change', () => {
+            if (pdfFileInput.files.length > 0) {
+                selectedFileName.textContent = pdfFileInput.files[0].name;
+            }
+        });
+
+        // PDF processing
+        async function startPdfProcessing() {
+            const file = pdfFileInput.files[0];
+            if (!file) {
+                alert('Please select a PDF file');
+                return;
+            }
+
+            const proxy = document.getElementById('pdfProxyUrl').value.trim();
+            const delayMs = parseInt(document.getElementById('pdfDelayMs').value) || 1500;
+
+            const pdfProcessBtn = document.getElementById('pdfProcessBtn');
+            pdfProcessBtn.disabled = true;
+            pdfProcessBtn.innerHTML = '<span>&#8987;</span> Processing...';
+            pdfProcessBtn.classList.add('processing');
+            
+            progressSection.classList.add('active');
+            resultsSection.classList.remove('active');
+            progressBar.style.width = '0%';
+            progressCount.textContent = 'Converting PDF...';
+            currentFile.textContent = 'Preparing PDF...';
+            currentFile.className = 'current-file';
+            filesList.innerHTML = '';
+            errorsList.innerHTML = '';
+            consolidatedInfo.style.display = 'none';
+            errorsSection.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('pdf', file);
+            formData.append('delay', delayMs);
+            if (proxy) formData.append('proxy', proxy);
+
+            try {
+                const response = await fetch('/api/pdf', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n\n');
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = JSON.parse(line.slice(6));
+                            handlePdfEvent(data);
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error('Error:', err);
+                alert(`Error: ${err.message}`);
+            }
+
+            pdfProcessBtn.disabled = false;
+            pdfProcessBtn.innerHTML = '<span>&#9654;</span> Process PDF';
+            pdfProcessBtn.classList.remove('processing');
+        }
+
+        let pdfTotalPages = 0;
+
+        function handlePdfEvent(data) {
+            switch (data.type) {
+                case 'converting':
+                    currentFile.textContent = data.message;
+                    if (data.totalPages) {
+                        progressCount.textContent = `0 / ${data.totalPages} pages`;
+                    }
+                    break;
+
+                case 'converted':
+                    currentFile.textContent = data.message;
+                    if (data.totalPages) {
+                        progressCount.textContent = `${data.page} / ${data.totalPages} pages (${data.percent}%)`;
+                        progressBar.style.width = `${data.percent * 0.3}%`; // 30% of bar for conversion
+                    }
+                    break;
+
+                case 'start':
+                    pdfTotalPages = data.total;
+                    progressCount.textContent = `OCR: 0 / ${data.total}`;
+                    currentFile.textContent = data.message;
+                    progressBar.style.width = '30%'; // Conversion phase complete
+                    break;
+
+                case 'processing':
+                    currentFile.textContent = `OCR: ${data.file}`;
+                    currentFile.className = 'current-file';
+                    break;
+
+                case 'retry':
+                    currentFile.textContent = `Rate limited! Retrying ${data.file} in ${data.waitSeconds}s (attempt ${data.attempt}/${data.maxRetries})`;
+                    currentFile.className = 'current-file warning';
+                    break;
+
+                case 'completed':
+                    // OCR phase is 70% of total (30% was conversion)
+                    const ocrPercent = (data.current / data.total) * 70;
+                    progressBar.style.width = `${30 + ocrPercent}%`;
+                    progressCount.textContent = `OCR: ${data.current} / ${data.total}`;
+                    break;
+
+                case 'error':
+                    if (!data.file) {
+                        alert(`Error: ${data.message}`);
+                    }
+                    break;
+
+                case 'done':
+                    showPdfResults(data);
+                    break;
+            }
+        }
+
+        function showPdfResults(data) {
+            progressSection.classList.remove('active');
+            resultsSection.classList.add('active');
+
+            statProcessed.textContent = data.totalProcessed;
+            statErrors.textContent = data.totalErrors;
+
+            if (data.consolidatedFile) {
+                consolidatedInfo.style.display = 'flex';
+                consolidatedPath.textContent = data.consolidatedFile;
+            }
+
+            filesList.innerHTML = '';
+            if (data.results) {
+                data.results.forEach(result => {
+                    const item = document.createElement('div');
+                    item.className = 'file-item';
+                    item.innerHTML = `
+                        <div class="file-icon">&#10003;</div>
+                        <div class="file-details">
+                            <div class="file-name">Page ${result.page}</div>
+                            <div class="file-output">&#8594; ${escapeHtml(result.file)}</div>
+                        </div>
+                    `;
+                    filesList.appendChild(item);
+                });
+            }
+
+            if (data.errors && data.errors.length > 0) {
+                errorsSection.style.display = 'block';
+                errorsList.innerHTML = '';
+                data.errors.forEach(err => {
+                    const item = document.createElement('div');
+                    item.className = 'file-item';
+                    item.innerHTML = `
+                        <div class="file-icon error">&#10007;</div>
+                        <div class="file-details">
+                            <div class="file-name">Page ${err.page}</div>
+                            <div class="error-message">${escapeHtml(err.error)}</div>
+                        </div>
+                    `;
+                    errorsList.appendChild(item);
+                });
+            }
+        }
+    </script>
+</body>
+</html>
+
