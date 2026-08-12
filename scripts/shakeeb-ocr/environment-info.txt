@@ -1,0 +1,60 @@
+===== SHAKEEB OCR ENVIRONMENT =====
+
+Recorded:
+Wed Aug 12 08:50:45 IST 2026
+
+OS / Git Bash:
+MINGW64_NT-10.0-19045 LAPTOP-2L6JQB15 3.1.7-340.x86_64 2021-03-26 22:17 UTC x86_64 Msys
+
+Bash:
+GNU bash, version 4.4.23(1)-release (x86_64-pc-msys)
+
+Git:
+git version 2.33.0.windows.2
+
+Python:
+Python 3.12.2
+
+Python executable:
+/c/Users/<username>/.pyenv/pyenv-win/shims/python3
+
+lens_scan executable:
+/c/Users/<username>/.pyenv/pyenv-win/shims/lens_scan
+
+lens_scan locations:
+lens_scan is /c/Users/<username>/.pyenv/pyenv-win/shims/lens_scan
+lens_scan is /c/Users/<username>/.pyenv/pyenv-win/shims/lens_scan
+
+lens_scan package:
+Name: chrome_lens_py
+Version: 3.3.1
+Summary: Python library for Google Lens OCR and Translation using the crupload endpoint.
+Home-page: https://github.com/bropines/chrome-lens-py
+Author: Bropines
+Author-email: bropines@gmail.com
+License: MIT License
+Location: C:\Users\<username>\.pyenv\pyenv-win\versions\3.12.2\Lib\site-packages
+Requires: betterproto, filetype, httpx, numpy, Pillow, rich
+Required-by: 
+
+lens_scan package version:
+chrome_lens_py            3.3.1
+
+Poppler / pdftoppm:
+pdftoppm version 25.12.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+
+pdftoppm executable:
+/c/Tools/poppler-25.12.0/Library/bin/pdftoppm
+
+Shakeeb OCR script:
+fdcc3694e8dc7d4021434981e8de51815968555bb23154e6387b8f5a6fa0760c *shakeeb-ocr.sh
+
+Git commit:
+b1471a6e969076d842662f229774eb721bf4669b
+
+Git branch:
+main
+
+==================================
